@@ -6,6 +6,16 @@ on:
       - 'examples/**'
       - 'tests/**'
       - '.github/workflows/reviewer-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rd1/**'
+      - 'examples/**'
+      - 'tests/**'
+      - 'EVIDENCE_BOUNDARIES.*'
+      - 'README.md'
+      - 'SHA256SUMS'
+      - '.github/workflows/reviewer-checks.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +37,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           sha256sum -c examples/SHA256SUMS
+          sha256sum -c EVIDENCE_BOUNDARIES.sha256
           python -B -m unittest discover -s tests -v
       - name: Install Chromium test dependency
         run: |

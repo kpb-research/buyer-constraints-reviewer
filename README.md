@@ -1,22 +1,41 @@
-# Buying decisions | constraint and scope source review
+# Buying decisions | executable source review
 
-This small, runnable source review contains six exact files from a frozen KPB buying-decision implementation. Its purpose is to let an engineering reviewer test a specific principle: a typed interpretation must preserve the buyer's stated quantity, comparison direction, speaker and offer scope. A correction to an operand is not permission to change the meaning or target of that rule.
+An AI-assisted buying-decision implementation under Kukuh Pujo Basuki's product direction. This public reviewer edition exposes **nine unchanged source files from a frozen candidate**, together with newly constructed controls and a small executable reviewer interface.
 
-The original implementation is AI-assisted, under Kukuh Pujo Basuki's product direction. The six source files are unchanged; the public synthetic controls and this English guide were prepared separately for review. No broker, applicant, seller, user record, private test oracle, repository history, credential, or live provider is included.
+The central idea is simple: a correction to the buyer's words must change only the intended offer and quantity, without quietly changing the comparison, inventing evidence, or reviving a stale decision.
 
-[Owner intent, engineering lineage and verification →](PROVENANCE.md)
-
-## Run it
+## Try the reviewer
 
 Python 3.10+; standard library only. From the repository root:
 
 ```sh
-python3 -B -m unittest discover -s tests -v
+python3 -B -m examples.reviewer_exercise --serve
 ```
 
-The controls test exact quantities and unit conversions, explicit versus ambiguous mass limits, offer-bound operand edits, direction mismatch, strict numeric typing, attribution and explicit scope confirmation. They use new constructed inputs rather than the original independent receiver's cases.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Select a correct or contradictory proposal, then try your own input. The interface calls the original source guards; it is a new, stateless reviewer adapter, not the original application. [Exercise guide](examples/README.md).
 
-## What this establishes
+## Engineering proof
 
-A small, inspectable portion of the actual deterministic constraint machinery can be executed directly. It does **not** reproduce the full application, browser journey, signed revision store, purchase decision, provider integration or prior independent receiver verdict. The broader engineering evidence and release gates are in the [portfolio showcase](https://github.com/kpb-research/showcase). Source is made available for inspection; no additional redistribution license is granted here.
+| Focus | Reproducible evidence |
+|---|---|
+| Buyer intent, quantities and offer scope | [Original source and tests](rd1/) |
+| Why the implementation changed | [Owner intent and engineering lineage](PROVENANCE.md) |
+| Editable reviewer exercise | [PR #2](https://github.com/kpb-research/buyer-constraints-reviewer/pull/2) and [Chromium CI](https://github.com/kpb-research/buyer-constraints-reviewer/actions/runs/51866001873) |
+| Evidence boundaries: unknown fees and compact revision output | [Source review guide](EVIDENCE_BOUNDARIES.md) and [PR #3](https://github.com/kpb-research/buyer-constraints-reviewer/pull/3) |
 
+```sh
+python3 -B -m unittest discover -s tests -v
+sha256sum -c SHA256SUMS
+sha256sum -c examples/SHA256SUMS
+sha256sum -c EVIDENCE_BOUNDARIES.sha256
+```
+
+On macOS, use `shasum -a 256 -c` instead of `sha256sum -c`. All 28 combined test methods passed before integrating the three public PRs. The prior executable reviewer branch also passed desktop and mobile Chromium checks.
+
+## Scope
+
+The public tests are newly authored and synthetic. No broker, applicant, seller, user record, private test oracle, credential, or live provider is included. The nine source files remain byte-identical to their frozen candidate. The review is deliberately bounded to the published machinery; it is not the complete original browser application, signed revision store, full source-grounding engine, purchase decision, provider integration, or human/native acceptance. The unreleased integrated dependency of `order_cost.assess` is documented in the evidence-boundary guide.
+
+[Portfolio showcase](https://github.com/kpb-research/showcase) · [Engineering provenance](PROVENANCE.md) · [Reviewer exercise](examples/README.md)
+
+Source is available for inspection; no additional redistribution license is granted here.
