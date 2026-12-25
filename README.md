@@ -4,6 +4,8 @@ This small, runnable source review contains six exact files from a frozen KPB bu
 
 The original implementation is AI-assisted, under Kukuh Pujo Basuki's product direction. The six source files are unchanged; the public synthetic controls and this English guide were prepared separately for review. No broker, applicant, seller, user record, private test oracle, repository history, credential, or live provider is included.
 
+[Owner intent, engineering lineage and verification →](PROVENANCE.md)
+
 ## Run it
 
 Python 3.10+; standard library only. From the repository root:
