@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buyer constraints · an executable review</title>
+<style>
+:root{color-scheme:light;--ink:#122620;--muted:#52645c;--line:#dbe5de;--green:#106849}
+*{box-sizing:border-box}body{margin:0;background:#f6faf7;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:40px 22px 64px}header{margin-bottom:26px}h1{font-size:clamp(2rem,5vw,3rem);line-height:1.08;margin:8px 0}
+.eyebrow{font-weight:700;letter-spacing:.1em;color:var(--green);font-size:.78rem;text-transform:uppercase}
+p{color:var(--muted);margin:9px 0}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{display:block;font-size:.85rem;font-weight:650;color:#26382f}
+input,select,textarea{width:100%;font:inherit;margin-top:5px;border:1px solid #b8c7bc;padding:10px;border-radius:8px;background:white;color:var(--ink)}
+textarea{resize:vertical;min-height:72px}button{font:inherit;cursor:pointer;border:1px solid var(--line);background:white;border-radius:8px;padding:8px 12px;color:var(--ink)}
+button:hover{border-color:var(--green)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #59b990;outline-offset:2px}
+.primary{background:var(--green);border-color:var(--green);color:white;font-weight:700;width:100%;padding:12px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.result{font-size:1.15rem;font-weight:700}.good{color:#116343}.hold{color:#88421a}
+table{width:100%;border-collapse:collapse;margin:12px 0}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{font-size:.8rem;color:var(--muted)}code{font-size:.86rem}
+@media(max-width:600px){.grid{grid-template-columns:1fr}main{padding:24px 14px}.panel{padding:16px}th,td{padding:7px 4px;font-size:.82rem}}
+</style>
+<main>
+<header><div class="eyebrow">KPB · PoC-1 · source review</div>
+<h1>One correction.<br>Only the intended offer.</h1>
+<p>Try a typed RAM correction against two fictional laptop offers. The same six source files remain unchanged; this thin reviewer adapter calls their actual guards on the local Python server.</p></header>
+<section class="panel">
+<div class="eyebrow">01 · try a proposal</div>
+<div class="controls" id="presets"><button data-case="local">Correct offer A</button><button data-case="seller">Seller statement</button><button data-case="direction">Wrong direction</button><button data-case="scope">Wrong offer</button><button data-case="quantity">Invented number</button></div>
+<form id="form">
+<label>Buyer words<textarea id="words">I need RAM at least 20 GB</textarea></label>
+<label>Proposed source quote<input id="quote" value="RAM at least 20 GB"></label>
+<div class="grid"><label>Current offer<select id="offer"><option>A</option><option>B</option></select></label>
+<label>Proposal target<select id="target"><option>A</option><option>B</option></select></label>
+<label>Typed comparator<select id="predicate"><option value="gte">At least</option><option value="lte">At most</option><option value="eq">Exactly</option></select></label>
+<label>Typed amount (GB)<input id="value" type="number" min="1" max="999" step="1" value="20" required></label></div>
+<p>The initial minimum is 8 GB for both offers. A new correction may change a quantity, not silently change its subject or meaning.</p>
+<button class="primary" type="submit">Evaluate with actual source guards</button></form>
+</section>
+<section class="panel" aria-live="polite">
+<div class="eyebrow">02 · inspect the outcome</div><div id="status" class="result">Ready</div><p id="reason">Submit a typed proposal.</p>
+<table><thead><tr><th>Offer</th><th>RAM</th><th>Minimum before → after</th><th>Fit before → after</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<p><strong>Boundary:</strong> this exercise uses newly constructed inputs, no model inference, network provider, signed storage or purchase decision. Each evaluation starts from the same fictional baseline. The original application's independent receiver evidence is separate.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+function preset(kind){el('words').value='I need RAM at least 20 GB';el('quote').value='RAM at least 20 GB';el('offer').value='A';el('target').value='A';el('predicate').value='gte';el('value').value='20';
+if(kind==='seller')el('words').value='Seller says RAM at least 20 GB';
+if(kind==='direction')el('predicate').value='lte';
+if(kind==='scope')el('target').value='B';
+if(kind==='quantity')el('value').value='22';}
+el('presets').addEventListener('click',e=>{if(e.target.dataset.case){preset(e.target.dataset.case);el('form').requestSubmit();}});
+async function evaluate(e){e.preventDefault();el('status').textContent='Checking…';el('reason').textContent='';el('rows').replaceChildren();try{
+const response=await fetch('/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({offer:el('offer').value,target:el('target').value,text:el('words').value,quote:el('quote').value,predicate:el('predicate').value,value:Number(el('value').value)})});
+if(!response.ok)throw Error('Local evaluator rejected the request');
+const result=await response.json();el('status').textContent=result.status;el('status').className='result '+(result.status==='APPLIED'?'good':'hold');el('reason').textContent=result.reason;
+for(const offer of result.offers){const tr=document.createElement('tr');for(const v of [offer.offer,offer.reported_ram_gb+' GB',offer.minimum_ram_gb_before+' → '+offer.minimum_ram_gb_after+' GB',(offer.eligible_before?'Fits':'Fails')+' → '+(offer.eligible_after?'Fits':'Fails')]){const td=document.createElement('td');td.textContent=v;tr.append(td)}el('rows').append(tr)}
+}catch(err){el('status').textContent='Error';el('reason').textContent=err.message}}
+el('form').addEventListener('submit',evaluate);el('form').requestSubmit();
+</script>
+</html>
