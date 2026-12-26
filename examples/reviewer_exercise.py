@@ -5,6 +5,7 @@ This is a thin, newly authored teaching adapter, not the frozen product UI.
 from copy import deepcopy
 import argparse
 import json
+import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -17,6 +18,49 @@ BASE = {
                 value=8, active=True)
     for offer in OFFERS
 }
+
+# The source can support a span even when the rest of the turn changes
+# its meaning. Admit just one complete request and one optional scope.
+_REQUEST = re.compile(
+    r"(?:for\s+(?:offer\s+)?(?P<first>[AB])(?:\s+only)?,?\s+)?"
+    r"(?:(?:I\s+(?:need|require|want)(?:\s+offer\s+(?P<subject>[AB])\s+to\s+require)?"
+    r"|saya\s+(?:butuh|perlu))\s+"
+    rf"(?P<limit>{ram.RAM.pattern}|RAM\s+of\s+at least\s+[0-9]{{1,3}}\s*GB)"
+    r"|(?:please\s+)?(?P<change>set|raise)\s+the\s+"
+    r"(?P<edit>minimum\s+RAM\s+to\s+[0-9]{1,3}\s*GB))"
+    r"(?:\s+for\s+(?P<last>this offer|(?:offer\s+)?[AB])(?:\s+only)?)?[.!]?",
+    re.I | re.ASCII,
+)
+
+
+def _instruction_issue(text, active, proposal):
+    if not ram.same_slot(active, proposal):
+        return "Confirm the same offer and minimum comparison before editing."
+    quote = proposal["quote"]
+    match = _REQUEST.fullmatch(text.strip())
+    if not match or not utterance.supported(text, quote):
+        return "Which single RAM minimum should apply? State it as your own request."
+    scopes = [s for s in match.group("first", "subject", "last") if s]
+    if len(scopes) > 1:
+        return "Please specify the offer only once."
+    if scopes and scopes[0].lower() != "this offer":
+        named = scopes[0].split()[-1].upper()
+        if named != proposal["applies_to"]:
+            return f"Your words name offer {named}. Which offer should change?"
+    if quote != (match["limit"] or match["edit"]) or "GB" not in quote:
+        return "Quote the complete RAM limit verbatim in GB."
+    if ram.directions(quote) != {proposal["predicate"]}:
+        return "Please specify the same comparison in the quote and proposal."
+    try:
+        amounts.validate_number(proposal, text)
+    except ValueError:
+        return "Typed amount or comparator contradicts the source quote."
+    # Each admitted form contains one whole number with the GB unit.
+    if not typed.equal(int(re.search(r"[0-9]+", quote)[0]), proposal["value"]):
+        return "Please use the quoted RAM amount."
+    if (match["change"] or "").lower() == "raise" and proposal["value"] <= active["value"]:
+        return "Please specify a higher minimum to raise the requirement."
+    return ""
 
 
 def exercise(*, offer, text, quote, value, predicate, target):
@@ -35,28 +79,15 @@ def exercise(*, offer, text, quote, value, predicate, target):
         active = rules[offer]
         proposal = dict(active, value=value, predicate=predicate,
                         applies_to=target, quote=quote)
-        if not utterance.supported(text, quote):
-            reason = "Quote is not an asserted buyer requirement"
-        else:
-            try:
-                amounts.validate_number(proposal, text)
-            except ValueError:
-                reason = "Typed amount or comparator contradicts the source quote"
-            # The source recognizer is deliberately narrow. No numbers or
-            # comparator means the typed proposal must stay unresolved.
-            if not reason:
-                match = ram.RAM.fullmatch(quote.strip())
-                observed = (match[1] or match[2]) if match else None
-                if (observed is None or not typed.equal(int(observed), value)
-                        or ram.directions(quote) != {predicate}):
-                    reason = "Require one explicit RAM amount and comparator"
-                elif not ram.same_slot(active, proposal):
-                    reason = "Change of scope or direction needs separate confirmation"
-                else:
-                    rules[offer] = proposal
+        reason = _instruction_issue(text, active, proposal)
+        if not reason:
+            rules[offer] = proposal
     return {
         "status": "HELD" if reason else "APPLIED",
-        "reason": reason or "Only this offer's operand changed",
+        "reason": reason or (
+            f"Offer {offer} requires at least {value} GB. "
+            f"It {'still fits' if OFFERS[offer] >= value else 'no longer fits'}."
+        ),
         "offers": [
             {"offer": key, "reported_ram_gb": OFFERS[key],
              "minimum_ram_gb_before": BASE[key]["value"],

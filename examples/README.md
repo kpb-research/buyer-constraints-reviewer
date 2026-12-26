@@ -6,7 +6,7 @@ This small browser exercise puts the already published source guards behind an e
 
 Python 3.10+ and a browser. No packages, API key, account, or network service.
 
-From the repository root on this draft branch:
+From the repository root:
 
 ```sh
 python3 -B -m examples.reviewer_exercise --serve
@@ -22,7 +22,11 @@ Open **http://127.0.0.1:8765**. Press Ctrl+C in the terminal to stop. The server
 | Proposal targets a different offer | HOLD, neither offer changes |
 | Typed amount contradicts the buyer's words | HOLD, neither offer changes |
 
-Try a new input: select B as both the offer and target, enter “I need RAM at least 26 GB”, quote “RAM at least 26 GB”, and type 26. Only B's threshold changes and B no longer fits. You can also use the CLI without a browser:
+Select B as both the offer and target. Enter “I need RAM at least 26 GB”, quote “RAM at least 26 GB”, and type 26. Only B's threshold changes and B no longer fits. Now append “. Cancel that.” to the buyer words. Submit again. Both minima must stay at 8 GB.
+
+The adapter accepts one direct request for a whole-number minimum in GB. An unnamed request uses the selected offer. You can name it once, as in “For offer B only, I need RAM at least 26 GB.” Select A in both fields without changing those words and the edit must be held. Quote the complete limit verbatim, including the comparison and unit. For “Raise the minimum RAM to 16 GB for this offer.” quote “minimum RAM to 16 GB”. Questions, quoted speech, multiple instructions and unsupported wording require clarification.
+
+You can also use the CLI without a browser:
 
 ```sh
 python3 -B -m examples.reviewer_exercise
@@ -35,6 +39,6 @@ On macOS use `shasum -a 256 -c` in place of `sha256sum -c`.
 
 ## Verification and scope
 
-The original six source files and 12 public controls are byte-identical to the initial public commit. Five additional test methods exercise the demo, including nine negative variants, a new B-only correction, the actual HTTP response, and rejection of invalid request structure. All 17 test methods passed on Python 3.12 in a cloud environment. The original manifest also passed. The separate cloud browser environment could not connect to the loopback server. A Chromium desktop/mobile smoke check is provided in `examples/browser_check.py`; see the pull request checks for its actual run status. The optional browser test uses Playwright, not a runtime dependency.
+The standard-library tests include requests to the actual HTTP handler. With Playwright and Chromium available, run `python3 -B -m examples.browser_check` to check desktop and mobile viewports, including keyboard withdrawal. To use an existing system Chromium, set `CHROMIUM` to its executable path.
 
 This is **a newly written reviewer adapter**, not the original PoC browser application. It uses the actual published source modules for attribution, comparator and quantity validation, typed equality and rule-slot identity. It is deterministic, intentionally limited to explicitly typed RAM constraints, does not call a model, and does not implement saved revisions, signed approval, purchase recommendations or general language understanding. The complete application's scoped receiver result remains separate.

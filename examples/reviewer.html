@@ -32,7 +32,7 @@ table{width:100%;border-collapse:collapse;margin:12px 0}th,td{text-align:left;pa
 <label>Proposal target<select id="target"><option>A</option><option>B</option></select></label>
 <label>Typed comparator<select id="predicate"><option value="gte">At least</option><option value="lte">At most</option><option value="eq">Exactly</option></select></label>
 <label>Typed amount (GB)<input id="value" type="number" min="1" max="999" step="1" value="20" required></label></div>
-<p>The initial minimum is 8 GB for both offers. A new correction may change a quantity, not silently change its subject or meaning.</p>
+<p>Both offers start at 8 GB. Write one request in your own words, such as “I need RAM at least 16 GB”. Quote “RAM at least 16 GB” exactly. To name an offer, start with “For offer B only,” and select B in both fields.</p>
 <button class="primary" type="submit">Evaluate with actual source guards</button></form>
 </section>
 <section class="panel" aria-live="polite">
@@ -49,12 +49,20 @@ if(kind==='direction')el('predicate').value='lte';
 if(kind==='scope')el('target').value='B';
 if(kind==='quantity')el('value').value='22';}
 el('presets').addEventListener('click',e=>{if(e.target.dataset.case){preset(e.target.dataset.case);el('form').requestSubmit();}});
-async function evaluate(e){e.preventDefault();el('status').textContent='Checking…';el('reason').textContent='';el('rows').replaceChildren();try{
+let revision=0;
+function clearResult(status,reason){
+  el('status').textContent=status;el('status').className='result';
+  el('reason').textContent=reason;el('rows').replaceChildren();
+  return ++revision;
+}
+el('form').addEventListener('input',()=>clearResult('Edited','Evaluate the new proposal.'));
+async function evaluate(e){e.preventDefault();const current=clearResult('Checking…','');try{
 const response=await fetch('/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({offer:el('offer').value,target:el('target').value,text:el('words').value,quote:el('quote').value,predicate:el('predicate').value,value:Number(el('value').value)})});
 if(!response.ok)throw Error('Local evaluator rejected the request');
-const result=await response.json();el('status').textContent=result.status;el('status').className='result '+(result.status==='APPLIED'?'good':'hold');el('reason').textContent=result.reason;
+const result=await response.json();if(current!==revision)return;
+el('status').textContent=result.status;el('status').className='result '+(result.status==='APPLIED'?'good':'hold');el('reason').textContent=result.reason;
 for(const offer of result.offers){const tr=document.createElement('tr');for(const v of [offer.offer,offer.reported_ram_gb+' GB',offer.minimum_ram_gb_before+' → '+offer.minimum_ram_gb_after+' GB',(offer.eligible_before?'Fits':'Fails')+' → '+(offer.eligible_after?'Fits':'Fails')]){const td=document.createElement('td');td.textContent=v;tr.append(td)}el('rows').append(tr)}
-}catch(err){el('status').textContent='Error';el('reason').textContent=err.message}}
+}catch(err){if(current===revision)clearResult('Error',err.message)}}
 el('form').addEventListener('submit',evaluate);el('form').requestSubmit();
 </script>
 </html>
