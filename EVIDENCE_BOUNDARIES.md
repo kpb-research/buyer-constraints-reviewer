@@ -19,8 +19,12 @@ sha256sum -c EVIDENCE_BOUNDARIES.sha256
 
 23 test methods passed in the cloud on Python 3.12 (the existing 12, plus 11 new test methods). The new inputs are fictional. The three original blobs are unchanged, and the original six-file source slice remains unchanged.
 
-## Limits
+## Public comparison extension
 
-This is a **source review, not a full application release**. The `order_cost.parse` and destination functions are dependency-free; the original `assess` function also requires the larger application's comparison module and is not executable in this slice. Its end-to-end admission decision is not tested here. The compact projection is an output-shape control, not a general-purpose personal-data scrubber or proof of system-wide privacy. A platform-native app, provider, signed revision store and independent receiver are outside this public bundle.
+The original public extraction omitted the larger comparison module imported by `order_cost.assess`. That omission prevented the call on the extracted slice. The original implementation and private evidence store remain separate.
 
-No real buyer, seller, customer, broker, attachment, protected source corpus, hidden test oracle, credential or raw private repository history is included. Source is available for inspection; the original project remains separate.
+The new [public bridge](rd1/comparison.py) only supplies an asking-price basis for a marked synthetic, one-item IDR record. The [input reader](examples/buying/evidence.py) checks the selected unit, exact variant, unconditional listing, stock, seller, source, dates, amount, destination and currency. It runs the unchanged parser and assessor. For nullable inputs it omits unknown charge lines first. The frozen parser tracks key presence, so callers passing a present null directly to the parser cannot rely on the missing list alone. Use the comparison path for the complete checks. Whole-dollar USD controls use explicit separate arithmetic.
+
+The [synthetic tests](checks/test_value.py) cover both absent and null charges, explicit zeros, inconsistent totals and crossed identities. Download and replay checks are in [the browser suite](checks/browser_review.py). Public signatures bind this local edition's synthetic cases. They do not reproduce private signer history or verify a merchant. The conversation projection remains a bounded shape check. It gives no general privacy guarantee.
+
+No real buyer or seller data, attachments, private records, hidden oracle, signing secrets or private repository history are included.

@@ -1,41 +1,49 @@
-# Buying decisions | executable source review
+# Buying useful capability
 
-An AI-assisted buying-decision implementation under Kukuh Pujo Basuki's product direction. This public reviewer edition exposes **nine unchanged source files from a frozen candidate**, together with newly constructed controls and a small executable reviewer interface.
+Which laptop delivers the most useful work for the money, and should this particular unit advance to inspection? This local reviewer keeps the two questions separate. It combines nine unchanged public source files from a frozen PoC-1 candidate with a new, synthetic comparison under Kukuh Pujo Basuki's product direction.
 
-The central idea is simple: a correction to the buyer's words must change only the intended offer and quantity, without quietly changing the comparison, inventing evidence, or reviving a stale decision.
+## Try the comparison
 
-## Try the reviewer
-
-Python 3.10+; standard library only. From the repository root:
+Run from the repository root with Python 3.10 or later. In-memory mode uses only the standard library.
 
 ```sh
 python3 -B -m examples.reviewer_exercise --serve
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Select a correct or contradictory proposal, then try your own input. The interface calls the original source guards; it is a new, stateless reviewer adapter, not the original application. [Exercise guide](examples/README.md).
+Open [the comparison](http://127.0.0.1:8765/compare). The example has two used units of the same variant and a new reference. **Change A's repair estimate from 100000 to 600000 and press Enter.** A's delivered quote stays Rp7,500,000. B now yields more tested output per rupiah. Its two price screens disagree, so the unit review abstains. No purchase is authorized.
 
-## Engineering proof
+Download editable inputs, change a synthetic observation and open the file again. Try a different goal or leave a required charge blank. [Comparison guide and signed replay](examples/buying/README.md) · [Scoped RAM exercise](http://127.0.0.1:8765/) · [RAM guide](examples/README.md). Stop the server with Ctrl+C.
 
-| Focus | Reproducible evidence |
+## What the evidence supports
+
+| Question | Review path |
 |---|---|
-| Buyer intent, quantities and offer scope | [Original source and tests](rd1/) |
-| Why the implementation changed | [Owner intent and engineering lineage](PROVENANCE.md) |
-| Editable reviewer exercise | [PR #2](https://github.com/kpb-research/buyer-constraints-reviewer/pull/2) and [Chromium CI](https://github.com/kpb-research/buyer-constraints-reviewer/actions/runs/51866001873) |
-| Evidence boundaries: unknown fees and compact revision output | [Source review guide](EVIDENCE_BOUNDARIES.md) and [PR #3](https://github.com/kpb-research/buyer-constraints-reviewer/pull/3) |
+| Which actual unit fits, costs least or does most within budget? | [Evidence checks](examples/buying/evidence.py) and [goal selection](examples/buying/decisions.py) |
+| What happens at equivalent cost or equivalent measured output? | [Exact comparisons and price boundaries](checks/test_value.py) |
+| Does the buyer's wording justify changing this offer? | [Source guards](rd1/) and [adapter tests](tests/test_reviewer_exercise.py) |
+| What did the buyer actually review and download? | [Receipt checks](checks/test_receipts.py) and [cold browser replay](checks/browser_review.py) |
+| Which parts are original? | [Owner intent and lineage](PROVENANCE.md) and [evidence boundaries](EVIDENCE_BOUNDARIES.md) |
+
+## Verify locally
 
 ```sh
-python3 -B -m unittest discover -s tests -v
 sha256sum -c SHA256SUMS
-sha256sum -c examples/SHA256SUMS
 sha256sum -c EVIDENCE_BOUNDARIES.sha256
+sha256sum -c examples/SHA256SUMS
+sha256sum -c examples/buying/SHA256SUMS
+python3 -B -m unittest discover -s tests -v
+python3 -B -m unittest discover -s checks -v
 ```
 
-On macOS, use `shasum -a 256 -c` instead of `sha256sum -c`. All 28 combined test methods passed before integrating the three public PRs. The prior executable reviewer branch also passed desktop and mobile Chromium checks.
+On macOS use `shasum -a 256 -c`. Signing tests require `cryptography>=40`. With Playwright, Chromium and that library available, run both browser checks. Set `CHROMIUM` to an existing browser path if necessary.
 
-## Scope
+```sh
+python3 -B -m examples.browser_check
+python3 -B -m checks.browser_review
+```
 
-The public tests are newly authored and synthetic. No broker, applicant, seller, user record, private test oracle, credential, or live provider is included. The nine source files remain byte-identical to their frozen candidate. The review is deliberately bounded to the published machinery; it is not the complete original browser application, signed revision store, full source-grounding engine, purchase decision, provider integration, or human/native acceptance. The unreleased integrated dependency of `order_cost.assess` is documented in the evidence-boundary guide.
+All inputs are fictional. The comparison exercises local evidence rules, conditional screens and revision replay. It supplies no verified market data, seller verification, provider, authenticated native host, private test oracle or transaction capability. The original full application remains separate.
 
-[Portfolio showcase](https://github.com/kpb-research/showcase) · [Engineering provenance](PROVENANCE.md) · [Reviewer exercise](examples/README.md)
+[Portfolio showcase](https://github.com/kpb-research/showcase) · [Engineering provenance](PROVENANCE.md)
 
-Source is available for inspection; no additional redistribution license is granted here.
+Source is available for inspection. No additional redistribution license is granted here.

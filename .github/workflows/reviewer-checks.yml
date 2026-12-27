@@ -5,6 +5,7 @@ on:
       - 'rd1/**'
       - 'examples/**'
       - 'tests/**'
+      - 'checks/**'
       - '.github/workflows/reviewer-checks.yml'
   push:
     branches: [main]
@@ -12,6 +13,7 @@ on:
       - 'rd1/**'
       - 'examples/**'
       - 'tests/**'
+      - 'checks/**'
       - 'EVIDENCE_BOUNDARIES.*'
       - 'README.md'
       - 'SHA256SUMS'
@@ -37,11 +39,15 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           sha256sum -c examples/SHA256SUMS
+          sha256sum -c examples/buying/SHA256SUMS
           sha256sum -c EVIDENCE_BOUNDARIES.sha256
           python -B -m unittest discover -s tests -v
-      - name: Install Chromium test dependency
+      - name: Prepare browser and local signature checks
         run: |
-          python -m pip install playwright==1.62.0
+          python -m pip install playwright==1.62.0 cryptography==50.0.0
           python -m playwright install --with-deps chromium
       - name: Check local browser interactions
-        run: python -B -m examples.browser_check
+        run: |
+          python -B -m unittest discover -s checks -v
+          python -B -m examples.browser_check
+          python -B -m checks.browser_review
