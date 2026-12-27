@@ -2,6 +2,8 @@
 
 This small browser exercise puts the already published source guards behind an editable, local Python interface. It demonstrates the critical distinction between **what a buyer said**, **what a typed interpretation proposes**, and **which offer that proposal is permitted to change**.
 
+For actual cost, useful output, exact-unit evidence and saved reviews, open the [new comparison](buying/README.md) at `/compare` on the same server. The instructions below cover the original two-row exercise at `/`.
+
 ## Try it
 
 Python 3.10+ and a browser. No packages, API key, account, or network service.
@@ -41,4 +43,4 @@ On macOS use `shasum -a 256 -c` in place of `sha256sum -c`.
 
 The standard-library tests include requests to the actual HTTP handler. With Playwright and Chromium available, run `python3 -B -m examples.browser_check` to check desktop and mobile viewports, including keyboard withdrawal. To use an existing system Chromium, set `CHROMIUM` to its executable path.
 
-This is **a newly written reviewer adapter**, not the original PoC browser application. It uses the actual published source modules for attribution, comparator and quantity validation, typed equality and rule-slot identity. It is deterministic, intentionally limited to explicitly typed RAM constraints, does not call a model, and does not implement saved revisions, signed approval, purchase recommendations or general language understanding. The complete application's scoped receiver result remains separate.
+The RAM route is a newly written, stateless adapter to the published attribution, comparator, quantity, equality and slot guards. It tests one explicit minimum at a time. The comparison route reuses the same admission rule against the current brief and provides its own optional synthetic receipt store. Neither route calls a model or establishes human acceptance.

@@ -33,11 +33,15 @@ The actual full implementation, private code review stack, test oracles and orig
 | Only a device measurement satisfies a hard device-weight limit | `rd1/device_weight.py`. Exact mass, approximate mass, shipping and direct buyer bound controls. |
 | Change a quantity without silently changing the rule, comparator or target | `rd1/ram.py`, `rd1/amounts.py`. Scope-preserving edit, comparator mismatch and numeric mismatch controls. |
 | Distinguish seller statements and uncertain language from buyer intent | `rd1/utterance.py`, `rd1/buyer_policy.py`. Attribution and explicit scope controls. |
-| Do not treat an unreported charge as zero; do not accept an unsupported total | `rd1/order_cost.py`. Selected parsing controls; full assessment dependency is not published. |
+| Do not treat an unreported charge as zero; do not accept an unsupported total | `rd1/order_cost.py`. Original parsing and assessment with a [new synthetic bridge](rd1/comparison.py). The original full dependency remains private. |
 | Keep the approved revision distinct from its compact display | `rd1/chat_view.py`. Projection preserves the revision digest without mutating the original record. |
 | Let an unfamiliar reviewer produce a new scoped correction | [Executable exercise](examples/README.md), with original source guards invoked by the separate reviewer adapter. |
 
 Nine implementation files match the original frozen candidate byte-for-byte. Public tests and the stateless reviewer interface are newly authored for this edition and do not reproduce the private receiver oracle. The released-byte manifests and separate source-boundary guide distinguish original source from new reviewer glue.
+
+## Local comparison candidate
+
+The [comparison](examples/buying/README.md) extends the scope of the published [whole-request correction](https://github.com/kpb-research/buyer-constraints-reviewer/pull/4). It implements a new public comparison, price checks, local signing and editable inputs on fictional records. The two economic indices, hard evidence boundaries, unit-specific repair and independent price questions follow the buying purpose. The registered synthetic protocols, sample amounts, safeguards, interaction design and local receipt format are implementation choices for this review. These local additions carry no release or private-application acceptance claim.
 
 ## Public release evidence
 
