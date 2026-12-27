@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buying useful capability · PoC-1</title>
+<link rel="stylesheet" href="/compare/compare.css">
+<script defer src="/compare/compare.js"></script>
+</head>
+<body>
+<header><div class="top wrap">
+  <div class="brand">KPB <span>/</span> PoC-1 <span>/</span> Buyer review</div>
+  <nav><a href="/">RAM exercise</a>
+    <button id="reset">Load example</button>
+    <button id="open">Open JSON</button><input type="file" id="file" accept=".json,application/json" hidden>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><p class="label">Synthetic laptops · local review</p><h1>Buying useful capability</h1></div>
+    <p class="boundary">Measured value, personal preference and unit checks stay separate. No result authorizes a purchase.</p>
+  </div>
+  <div class="layout">
+    <aside>
+      <form id="editor">
+        <div class="toolbar">
+          <div class="line"><h2>Inputs</h2><button id="evaluate" type="submit" class="primary">Compare</button></div>
+          <div id="state" role="status">Opening comparison…</div>
+          <a href="#analysis" class="jump"><span id="mobile-verdict">Go to result</span> ↓</a>
+        </div>
+        <div id="inputs"></div>
+      </form>
+      <p class="note">Blank evidence stays unknown. Use whole currency units. A typed zero is an explicit claim. Keep unit, variant, source and dates consistent across records.</p>
+    </aside>
+    <section id="analysis" tabindex="-1" aria-label="Decision and evidence">
+      <div id="draft" class="box" hidden>
+        <h2>Changes awaiting review</h2>
+        <p>Compare the edited inputs to see the new decision and enable downloads.</p>
+      </div>
+      <div id="results" hidden>
+        <section id="summary" class="box"></section>
+        <section class="box filebar">
+          <div id="identity"></div>
+          <div class="actions">
+            <a id="inputs-link" class="button" download>Download editable inputs</a>
+            <a id="receipt-link" class="button" download>Download receipt</a>
+            <a id="public-key" href="/compare/verify.pub" download hidden>Verification key</a>
+          </div>
+        </section>
+        <section class="box">
+          <h2>What each unit actually delivers</h2>
+          <p id="test-label" class="note"></p>
+          <div id="actual"></div>
+          <div id="choices"></div>
+        </section>
+        <section class="box">
+          <h2>Equivalent output and cost</h2>
+          <p id="anchor" class="note"></p>
+          <div id="relative"></div>
+          <details><summary>How the comparison works</summary>
+            <p>Cost at new output multiplies each unit’s all-in cost by the new unit’s output and divides by its own output. Output at new cost multiplies each unit’s output by the new unit’s all-in cost and divides by its own cost.</p>
+            <p>These linear indices describe a rate. They cannot buy a fractional laptop or increase its real speed. Value relative to new compares output per all-in currency unit. Decisions use exact fractions before display rounding.</p>
+            <p id="protocol-detail"></p>
+          </details>
+        </section>
+        <section class="box">
+          <h2>Preference and condition</h2>
+          <div id="preference"></div>
+        </section>
+        <section class="box">
+          <h2>Two independent price checks</h2>
+          <p class="note">Synthetic public screens. Conditional eligibility still requires an independent inspection and a human decision.</p>
+          <div id="screens"></div>
+          <details><summary>What the screens count</summary>
+            <p>D141 uses the asking price plus repair. It requires a compatible metric, a reviewed unit, at least 55% of new output, value parity, and seven matched listings from seven sellers. Trim the two extremes, then compare against the lower quartile and median. A stress scenario can withdraw a positive result.</p>
+            <p>D142 uses all-in acquisition cost and at least three comparable listings from two sources. Its objective cap is the lowest of the buyer’s budget, the full sample median and the new sticker at measured output after the discount hurdle. Only Integrated uses a stated unit-specific premium. The budget always caps it.</p>
+            <p>The market rows are asking prices. No verified sales, population estimate or market-leader status is implied. A premium expresses taste and never counts as savings.</p>
+          </details>
+        </section>
+        <section class="box">
+          <h2>Evidence by unit</h2><div id="audit"></div>
+          <details><summary>Exact result and source IDs</summary><pre id="trace"></pre></details>
+        </section>
+      </div>
+    </section>
+  </div>
+</main>
+</body></html>

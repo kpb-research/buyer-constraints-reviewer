@@ -1,7 +1,7 @@
 """Separate public screens for synthetic electronics. All comparisons use exact ratios."""
 from fractions import Fraction
 from math import ceil
-from .evidence import bound, market, read_offer
+from .evidence import bound, budget_for, market, output_floor, read_offer
 from .model import PROTOCOLS, SLOTS, normalize
 from examples.reviewer_exercise import minimum_issue
 
@@ -54,7 +54,7 @@ def _d141(case, slot, row, new):
         status, why = "SKIP", row["failures"][0]
     elif row["inspection_gaps"]:
         status, why = "ABSTAIN", row["inspection_gaps"][0]
-    elif value is None or case["buyer"]["minimum_output"] is None:
+    elif value is None or output_floor(case["buyer"]) is None:
         status, why = "ABSTAIN", "Need comparable tests, prices and a stated need."
     elif band["median"] is None:
         status, why = "ABSTAIN", "Need seven current matched listings, seven sellers and no invalid cohort rows."
@@ -72,8 +72,10 @@ def _d141(case, slot, row, new):
     if status in ("BUY_ELIGIBLE", "NEGOTIATE") and (downside is None or downside < 1):
         status = "ABSTAIN"
         why = "Set an explicit stress scenario." if downside is None else "Value falls below parity under stress."
+    reduction = ceil(cost - band["p25"]) if status == "NEGOTIATE" else None
     return dict(scope="Quant only", market=band, effective_ask=cost, relative_value=value,
-                stressed_value=downside, before_stress=base, status=status, reason=why)
+                stressed_value=downside, before_stress=base, status=status, reason=why,
+                reduction_to_p25=reduction)
 
 
 def _ceiling_result(row, cap, missing):
@@ -97,7 +99,7 @@ def _ceiling_result(row, cap, missing):
 def _d142(case, slot, row):
     buyer, premium = case["buyer"], case["premium"][slot]
     band = market(case, case["offers"][slot], strict=False)
-    budget, discount = buyer["budget"], buyer["discount_bps"]
+    budget, discount = budget_for(case), buyer["discount_bps"]
     hurdle = None if discount is None else _scaled(row["economics"]["new_sticker_at_output"],
                                                      Fraction(10000 - discount, 10000))
     median = band["median"]
@@ -105,7 +107,7 @@ def _d142(case, slot, row):
     def cap(extra):
         if None in (budget, median, hurdle, extra):
             return None
-        return min(budget, median + extra, hurdle + extra)
+        return min(Fraction(budget), median + extra, hurdle + extra)
 
     missing = row["inspection_gaps"] + row["evidence_gaps"]
     if median is None:
@@ -115,9 +117,10 @@ def _d142(case, slot, row):
     personal = None
     wtp = None
     if buyer["mode"] == "Integrated":
-        if premium["unit"] == row["unit"] and row["preference"]:
+        if (premium["unit"] == row["unit"] and premium["currency"] == case["currency"]
+                and row["preference"]):
             wtp = premium["amount"]
-        why = "Confirm this unit’s preference evidence and explicit premium, including zero."
+        why = "Confirm this unit’s preference evidence and premium in the selected currency, including zero."
         personal = _ceiling_result(row, cap(wtp), gap if wtp is not None else why)
     return dict(market=band, hurdle_ceiling=hurdle, objective=objective, personal=personal,
                 wtp=wtp, relies_on_premium=bool(personal and personal["status"] == "BUY_ELIGIBLE"
@@ -137,7 +140,7 @@ def _inspection(row, mode):
     if left["status"] != right["status"]:
         return "ABSTAIN", "The screens disagree. Check the price bases and limits separately."
     if left["status"] == "BUY_ELIGIBLE":
-        return "INSPECT", "Both screens pass conditionally. Verify the exact unit and terms in person."
+        return "INSPECT", "Both price screens pass conditionally. In-person checks are still required."
     return right["status"], right["reason"]
 
 
@@ -163,36 +166,70 @@ def _sensitivity(rows, feasible, leaders, bps):
                 robust=downside > 1 if downside is not None else None)
 
 
-def _answer(rows, buyer):
-    mode = buyer["mode"]
+def _answer(rows, case):
+    buyer = case["buyer"]
+    mode, goal = buyer["mode"], buyer["goal"]
     feasible = [s for s in SLOTS if rows[s]["fit"] == "PASS" and rows[s]["affordable"] is True]
-    quant = _best(rows, feasible, lambda r: r["economics"]["cost_per_output"])
+    best_value = _best(rows, feasible, lambda r: r["economics"]["cost_per_output"])
+    cheapest = _best(rows, feasible, lambda r: r["all_in"])
+    fastest = _best(rows, feasible, lambda r: r["capacity"], high=True)
+    quant, basis = {
+        "Output per cost": (best_value, "Lowest all-in cost per unit of tested output among qualifying offers."),
+        "Least spend": (cheapest, "Lowest actual all-in cost meeting the brief and budget."),
+        "Most output": (fastest, "Highest tested output meeting the brief and budget."),
+    }[goal]
     preferences = [s for s in SLOTS if rows[s]["preference"] and not rows[s]["failures"]]
     ordinal = _best(rows, preferences, lambda r: r["preference"]["tier"])
     selected = quant
-    basis = "Lowest all-in cost per unit of tested output among qualifying offers."
+    preference_used = False
     if mode == "Qualt":
         selected = ordinal
+        preference_used = bool(ordinal)
         basis = "Best supported preference tier, independent of price approval."
     elif mode == "Integrated" and len(quant) > 1 and set(quant) <= set(preferences):
         selected = _best(rows, quant, lambda r: r["preference"]["tier"])
-        basis = "Preference refines only an exact economic tie."
-    sensitivity = _sensitivity(rows, feasible, quant, buyer["stress_bps"]) if mode != "Qualt" else None
-    if not selected:
-        status, next_step = "ABSTAIN", "Resolve missing evidence or revise the stated requirements."
-    elif mode == "Qualt":
-        status, next_step = "PREFERENCE_ONLY", "Verify fit, delivered cost and condition separately."
+        preference_used = selected != quant
+        if preference_used:
+            basis = "Preference breaks an exact tie on the selected goal."
+    sensitivity = None
+    if mode != "Qualt" and goal == "Output per cost":
+        sensitivity = _sensitivity(rows, feasible, quant, buyer["stress_bps"])
+        if sensitivity:
+            sensitivity["budget"] = budget_for(case)
+    missing_preference = [k for k, row in rows.items() if not row["preference"]]
+    pending = [s for s in SLOTS if rows[s]["fit"] != "FAIL"
+               and (rows[s]["fit"] == "UNKNOWN" or rows[s]["affordable"] is None)]
+    incomplete = []
+    if mode != "Qualt" and any(v is None for v in rows["N"]["economics"].values()):
+        incomplete.append("New reference incomplete. Only supported comparisons are shown.")
+    if mode != "Quant" and missing_preference:
+        incomplete.append("Missing preference evidence for " + ", ".join(missing_preference) + ".")
+    if mode == "Integrated":
+        for k in ("A", "B"):
+            if rows[k]["d142"]["wtp"] is None:
+                incomplete.append(f"{k} has no supported personal premium.")
+    # One reversible next check. Ranking never grants the right to transact.
+    if mode == "Qualt":
+        status = "PREFERENCE_ONLY" if selected else "ABSTAIN"
+        next_step = ("Verify fit, delivered cost and condition separately." if selected else
+                     "No eligible preference evidence. Check the driver, unit and source.")
+    elif pending:
+        status = "PROVISIONAL" if selected else "ABSTAIN"
+        other = rows[pending[0]]
+        next_step = f"Check {pending[0]} first. " + (other["evidence_gaps"] + other["inspection_gaps"])[0]
+    elif not selected:
+        status, next_step = "ABSTAIN", "Stop. No unit meets the stated requirements and budget."
     elif len(selected) > 1:
-        status, next_step = "TIE", "The measured values tie. Compare supported preferences or terms."
+        status, next_step = "TIE", "Offers tie on this goal. Compare supported preferences or terms."
     elif sensitivity and sensitivity["robust"] is not True:
-        status, next_step = "PROVISIONAL", "Verify the leading unit’s repair estimate and repeat the matched tests."
+        status, next_step = "PROVISIONAL", "Before inspection, recheck repair estimates and repeat the matched tests."
     else:
-        status, next_step = "LEAD", "Review the unit checks and independent price screens before inspection."
-    return dict(mode=mode, selected=selected, basis=basis, quant=quant, preference=ordinal,
+        status = "LEAD"
+        next_step = rows[selected[0]].get("next", "Verify the new unit’s quote and warranty. Used-price screens do not apply to N.")
+    return dict(mode=mode, goal=goal, selected=selected, basis=basis, quant=quant, preference=ordinal,
+                preference_used=preference_used, limitations=incomplete,
                 status=status, next=next_step, sensitivity=sensitivity,
-                least_spend=_best(rows, feasible, lambda r: r["all_in"]),
-                most_output=_best(rows, feasible, lambda r: r["capacity"], high=True),
-                pending=[s for s in SLOTS if rows[s]["fit"] == "UNKNOWN" or rows[s]["affordable"] is None],
+                best_value=best_value, least_spend=cheapest, most_output=fastest, pending=pending,
                 purchase_authorized=False)
 
 
@@ -226,7 +263,7 @@ def evaluate(case):
         row["preference"] = _preference(case, slot)
         row["fit"] = ("FAIL" if row["failures"] else "UNKNOWN" if
                       row["inspection_gaps"] or row["capacity"] is None
-                      or buyer["minimum_output"] is None else "PASS")
+                      or output_floor(buyer) is None else "PASS")
         if slot == "N":
             continue
         row["d141"] = row["d142"] = None
@@ -236,4 +273,4 @@ def evaluate(case):
         row["review"], row["next"] = _inspection(row, mode)
     return _public(dict(schema="buyer-result/1", evidence="SYNTHETIC",
                         output_unit=PROTOCOLS[buyer["protocol"]][1],
-                        answer=_answer(rows, buyer), ram_edit=edit, offers=rows))
+                        answer=_answer(rows, case), ram_edit=edit, offers=rows))

@@ -15,6 +15,7 @@ PROTOCOLS = {
     "cpu-single-v6": ("CPU suite v6 · single-core", "points", "Same suite build, single-core workload and power profile."),
 }
 MODES = ("Quant", "Qualt", "Integrated")
+GOALS = ("Output per cost", "Least spend", "Most output")
 DRIVERS = ("Serviceability", "Design", "Resale", "Recognition")
 GRADES = ("new", "used-good", "used-fair")
 CHECKS = ("ownership", "authenticity", "activation_clear", "functional", "safety",
@@ -30,14 +31,15 @@ GROUPS = {
                      tax="money", fees="money", total="positive"),
     "test": dict(BOUND, protocol="text", value="positive", basis=("tested", "reported")),
     "inspection": dict(BOUND, seller="text", grade=GRADES, ram_gb="positive", ssd_gb="positive",
-                       battery_pct="percent", wear="text", repair="money",
+                       battery_pct="percent", wear="text", repair="money", cost_currency=CURRENCIES,
                        support_months="money", risk=("low", "medium", "high"),
                        depreciation_note="text", depreciation_pct="percent", residual_value="money",
                        **{check: "flag" for check in CHECKS}),
     "preference": dict(BOUND, driver=DRIVERS, tier=("A", "B", "C"), reason="text"),
 }
-BUYER = dict(task="text", mode=MODES, protocol=tuple(PROTOCOLS), destination="city",
-             budget="positive", minimum_output="positive", minimum_ram_gb="positive",
+BUYER = dict(task="text", mode=MODES, goal=GOALS, protocol=tuple(PROTOCOLS), destination="city",
+             budget="positive", budget_currency=CURRENCIES, minimum_output="positive",
+             minimum_output_unit=("jobs/h", "points"), minimum_ram_gb="positive",
              minimum_ssd_gb="positive", minimum_battery_pct="percent",
              discount_bps="rate", max_age_days="age", stress_bps="rate", driver=DRIVERS)
 PEER = dict(venue="text", listing_id="text", seller="text", day="date",
@@ -45,7 +47,7 @@ PEER = dict(venue="text", listing_id="text", seller="text", day="date",
 PROPOSAL = dict(offer=("A", "B"), target=("A", "B"), text="words", quote="words",
                 value="positive", predicate=("gte", "lte", "eq"))
 IDENTITY = dict(unit="text", variant="text", grade=GRADES)
-PREMIUM = dict(unit="text", amount="money")
+PREMIUM = dict(unit="text", currency=CURRENCIES, amount="money")
 LIMITS = {"money": (0, 10**12), "positive": (1, 10**12), "percent": (0, 100),
           "rate": (0, 9999), "age": (1, 365)}
 MAX_BYTES = 192 * 1024
@@ -117,7 +119,7 @@ def validate(case):
         raise ValueError("Use the synthetic buyer-lab/1 document. Real evidence is unsupported.")
     if not case["as_of"] or not _valid(case["as_of"], "date") or case["currency"] not in CURRENCIES:
         raise ValueError("Choose a calendar date and one supported currency.")
-    _fields(case["buyer"], BUYER, "buyer", required=("task", "mode", "protocol", "minimum_ram_gb"))
+    _fields(case["buyer"], BUYER, "buyer", required=("task", "mode", "goal", "protocol", "minimum_ram_gb"))
     _object(case["offers"], SLOTS, "offers")
     _object(case["premium"], ("A", "B"), "premium")
     for slot, premium in case["premium"].items():

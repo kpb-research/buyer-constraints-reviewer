@@ -6,7 +6,7 @@ from copy import deepcopy
 import argparse
 import json
 import re
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from rd1 import amounts, ram, typed, utterance
@@ -116,6 +116,9 @@ def cases():
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/compare" or self.path.startswith(("/compare/", "/compare?")):
+            from examples.buying.http import route
+            return route(self)
         if self.path != "/":
             self.send_error(404)
             return
@@ -128,6 +131,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_POST(self):
+        if self.path == "/compare" or self.path.startswith(("/compare/", "/compare?")):
+            from examples.buying.http import route
+            return route(self)
         if self.path != "/evaluate":
             self.send_error(404)
             return
@@ -154,9 +160,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true", help="Open loopback reviewer UI")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--review-store", type=Path,
+                        help="Private directory for durable signed synthetic comparison receipts")
     args = parser.parse_args()
     if args.serve:
-        with HTTPServer(("127.0.0.1", args.port), Handler) as server:
+        from examples.buying.snapshots import Store
+        with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+            try:
+                server.review_store = Store(args.review_store)
+            except ImportError:
+                parser.error("Signed mode requires cryptography >= 40. Omit --review-store for in-memory review.")
+            except (OSError, ValueError) as error:
+                parser.error(str(error))
             print(f"Open http://127.0.0.1:{server.server_port} (Ctrl+C to stop)", flush=True)
             try:
                 server.serve_forever()

@@ -4,7 +4,17 @@ from datetime import date
 from fractions import Fraction
 
 from rd1 import order_cost
-from .model import CHECKS, key
+from .model import CHECKS, PROTOCOLS, key
+
+
+def budget_for(case):
+    buyer = case["buyer"]
+    return buyer["budget"] if buyer["budget_currency"] == case["currency"] else None
+
+
+def output_floor(buyer):
+    unit = PROTOCOLS[buyer["protocol"]][1]
+    return buyer["minimum_output"] if buyer["minimum_output_unit"] == unit else None
 
 
 def current(day, as_of, window):
@@ -84,7 +94,8 @@ def read_offer(case, slot, minimum_ram):
         gaps.append("Obtain a current measured result for this unit on the selected protocol.")
 
     inspected = bound(case, row, "inspection")
-    repair = report["repair"] if inspected else None
+    costs_match = inspected and report["cost_currency"] == case["currency"]
+    repair = report["repair"] if costs_match else None
     unit_gaps = []
     if not inspected:
         unit_gaps.append("Recheck the inspection date, unit, variant, grade, seller and source.")
@@ -109,17 +120,21 @@ def read_offer(case, slot, minimum_ram):
         if slot != "N" and not report["depreciation_note"]:
             unit_gaps.append("Review depreciation and remaining life without guessing a rate.")
     if repair is None:
-        unit_gaps.append("Confirm the repair estimate, including an explicit zero if none.")
-    if buyer["minimum_output"] is None:
-        gaps.append("Specify the useful output required.")
-    elif output is not None and output < buyer["minimum_output"]:
+        unit_gaps.append(f"Confirm repair in {case['currency']}, including an explicit zero if none.")
+    minimum = output_floor(buyer)
+    if minimum is None:
+        gaps.append(f"Specify the minimum output in {PROTOCOLS[buyer['protocol']][1]}.")
+    elif output is not None and output < minimum:
         fails.append("Measured output falls below the buyer’s minimum.")
     total = delivered + repair if delivered is not None and repair is not None else None
-    budget = buyer["budget"]
+    budget = budget_for(case)
+    if budget is None:
+        gaps.append(f"Confirm the buyer’s budget in {case['currency']}.")
     return dict(unit=row["unit"], minimum_ram_gb=minimum_ram, price=price, delivered=delivered,
                 repair=repair, all_in=total, capacity=output, failures=fails, inspection_gaps=unit_gaps,
                 evidence_gaps=gaps, affordable=total <= budget if total is not None and budget else None,
-                residual_value=report["residual_value"] if inspected else None,
+                condition_note=report["wear"] if inspected else None,
+                residual_value=report["residual_value"] if costs_match else None,
                 depreciation_pct=report["depreciation_pct"] if inspected else None)
 
 

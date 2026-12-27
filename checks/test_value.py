@@ -23,7 +23,7 @@ def price(case, slot, amount, shipping=None, fees=None):
 def economics():
     c = template()
     c["currency"] = "USD"
-    c["buyer"].update(budget=1200, mode="Quant", stress_bps=0)
+    c["buyer"].update(budget=1200, budget_currency="USD", mode="Quant", stress_bps=0)
     for slot, item, ship, fee, output, battery in [
         ("N", 1140, 30, 30, 100, 100), ("A", 760, 50, 30, 80, 83), ("B", 900, 40, 20, 96, 91)
     ]:
@@ -31,7 +31,9 @@ def economics():
         price(c, slot, item, ship, fee)
         row["delivery"]["currency"] = row["listing"]["currency"] = "USD"
         row["test"]["value"] = output
-        row["inspection"].update(battery_pct=battery, repair=0)
+        row["inspection"].update(battery_pct=battery, repair=0, cost_currency="USD")
+    for p in c["premium"].values():
+        p.update(amount=0, currency="USD")
     c["peers"] = []
     return c
 
@@ -49,6 +51,52 @@ def policy():
 
 
 class EconomicChecks(unittest.TestCase):
+    def test_buyer_goal_changes_the_answer_without_rewriting_the_facts(self):
+        c = economics()
+        baseline = evaluate(c)
+        for goal, selected in [("Least spend", ["A"]), ("Most output", ["N"]),
+                               ("Output per cost", ["B"])]:
+            c["buyer"]["goal"] = goal
+            result = evaluate(c)
+            self.assertEqual(result["answer"]["selected"], selected)
+            self.assertEqual(result["offers"], baseline["offers"])
+            self.assertFalse(result["answer"]["preference_used"])
+            self.assertEqual(result["answer"]["sensitivity"] is None, goal != "Output per cost")
+
+    def test_required_charge_alone_reverses_the_choice(self):
+        c = economics()
+        price(c, "N", 1000, 0, 0)
+        price(c, "A", 850, 0, 0)
+        c["offers"]["A"]["test"]["value"] = 90
+        price(c, "B", 1250)
+        before = evaluate(c)
+        self.assertEqual(before["answer"]["selected"], ["A"])
+        self.assertEqual(before["offers"]["A"]["economics"]["relative_value"], "18/17")
+        price(c, "A", 850, fees=100)
+        after = evaluate(c)
+        self.assertEqual(after["answer"]["selected"], ["N"])
+        self.assertEqual(after["offers"]["A"]["economics"]["relative_value"], "18/19")
+        self.assertEqual(before["offers"]["N"], after["offers"]["N"])
+        c["offers"]["A"]["delivery"]["fees"] = None
+        result = evaluate(c)
+        self.assertIsNone(result["offers"]["A"]["all_in"])
+        self.assertEqual(result["answer"]["status"], "PROVISIONAL")
+        self.assertIn("fees", result["answer"]["next"])
+
+    def test_goal_protocol_and_threshold_must_use_the_same_units(self):
+        c = template()
+        c["buyer"]["protocol"] = "cpu-multi-v6"
+        for row in c["offers"].values():
+            row["test"]["protocol"] = "cpu-multi-v6"
+        r = evaluate(c)
+        self.assertEqual(r["answer"]["selected"], [])
+        self.assertEqual(r["offers"]["A"]["d141"]["status"], "ABSTAIN")
+        self.assertEqual(r["offers"]["A"]["d142"]["objective"]["status"], "ABSTAIN")
+        c["buyer"]["minimum_output_unit"] = "points"
+        self.assertEqual(evaluate(c)["answer"]["selected"], ["A"])
+        c["offers"]["A"]["test"]["protocol"] = "cpu-single-v6"
+        self.assertEqual(evaluate(c)["answer"]["selected"], ["B"])
+
     def test_exact_equivalence_and_reversal(self):
         c = economics()
         initial = evaluate(c)
@@ -75,6 +123,17 @@ class EconomicChecks(unittest.TestCase):
         a = result["offers"]["A"]
         self.assertEqual((a["all_in"], a["economics"]["cost_at_new_output"],
                           a["economics"]["output_at_new_cost"]), (780, "975", "1600/13"))
+
+    def test_discrete_crossing_and_partial_preference(self):
+        c = template()
+        for amount, winner in [(181818, ["A"]), (181819, ["B"])]:
+            c["offers"]["A"]["inspection"]["repair"] = amount
+            self.assertEqual(evaluate(c)["answer"]["selected"], winner)
+        del c["offers"]["B"]["preference"]
+        result = evaluate(c)
+        self.assertTrue(result["answer"]["limitations"])
+        self.assertIsNone(result["offers"]["B"]["d142"]["wtp"])
+        self.assertEqual(result["offers"]["B"]["d142"]["personal"]["status"], "ABSTAIN")
 
     def test_isolate_missing_fee_mismatch_and_unproven_battery(self):
         for section, field, value in [("delivery", "fees", None), ("test", "protocol", "wrong-preset"),
@@ -118,6 +177,12 @@ class EconomicChecks(unittest.TestCase):
         self.assertEqual(a["economics"]["cost_at_new_output"], "10125000")
         self.assertEqual(a["economics"]["output_at_new_cost"], "3232/27")
         self.assertEqual(a["review"], "ABSTAIN")
+        self.assertEqual(a["d141"]["reduction_to_p25"], 150000)
+        b = revised["offers"]["B"]
+        self.assertEqual(b["d141"]["reduction_to_p25"], 500000)
+        self.assertEqual(b["d142"]["objective"]["reduction"], 100000)
+        self.assertTrue(b["d142"]["relies_on_premium"])
+        self.assertEqual(b["review"], "ABSTAIN")
 
     def test_ram_gate_applies_to_actual_units(self):
         c = template()
@@ -142,6 +207,30 @@ class EconomicChecks(unittest.TestCase):
 
 
 class EvidenceChecks(unittest.TestCase):
+    def test_currency_never_relabels_repair_residual_budget_or_premium(self):
+        c = economics()
+        c["buyer"].update(budget_currency="IDR", mode="Integrated")
+        c["offers"]["A"]["inspection"].update(cost_currency="IDR", repair=100000, residual_value=2500000)
+        c["premium"]["B"].update(currency="IDR", amount=200000)
+        r = evaluate(c)
+        a, b = r["offers"]["A"], r["offers"]["B"]
+        self.assertEqual(a["delivered"], 840)
+        self.assertIsNone(a["repair"])
+        self.assertIsNone(a["residual_value"])
+        self.assertIsNone(b["affordable"])
+        self.assertIsNone(b["d142"]["wtp"])
+        self.assertEqual(r["answer"]["selected"], [])
+        c["offers"]["A"]["inspection"]["safety"] = False
+        self.assertEqual(evaluate(c)["offers"]["A"]["review"], "SKIP")
+
+    def test_replacement_unit_cannot_inherit_an_inspection(self):
+        c = template()
+        c["offers"]["A"]["unit"] = "A-300"
+        a = evaluate(c)["offers"]["A"]
+        self.assertEqual(a["fit"], "UNKNOWN")
+        for field in ("condition_note","capacity","price","repair","preference"):
+            self.assertIsNone(a[field])
+
     def test_frozen_parser_and_assessor_actually_run(self):
         with patch.object(order_cost, "assess", wraps=order_cost.assess) as assess:
             result = evaluate(template())
@@ -296,7 +385,7 @@ class IndependentScreens(unittest.TestCase):
         c["premium"]["A"]["amount"] = 2000000
         c["buyer"].update(budget=4600000, stress_bps=1000)
         row = evaluate(c)["offers"]["A"]
-        self.assertEqual(row["d142"]["personal"]["ceiling"], 4600000)
+        self.assertEqual(row["d142"]["personal"]["ceiling"], "4600000")
         self.assertEqual(row["d141"]["before_stress"], "BUY_ELIGIBLE")
         self.assertLess(Fraction(row["d141"]["stressed_value"]), 1)
         self.assertEqual(row["d141"]["status"], "ABSTAIN")
@@ -307,8 +396,10 @@ class IndependentScreens(unittest.TestCase):
         self.assertEqual(evaluate(c)["answer"]["selected"], ["A", "B"])
         c["buyer"]["mode"] = "Integrated"
         self.assertEqual(evaluate(c)["answer"]["selected"], ["B"])
+        self.assertTrue(evaluate(c)["answer"]["preference_used"])
         price(c, "A", 719)
         self.assertEqual(evaluate(c)["answer"]["selected"], ["A"])
+        self.assertFalse(evaluate(c)["answer"]["preference_used"])
         c["buyer"]["mode"] = "Qualt"
         c["offers"]["B"]["test"]["value"] = None
         r = evaluate(c)

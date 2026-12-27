@@ -4,7 +4,7 @@
   "as_of": "2026-12-26",
   "currency": "IDR",
   "buyer": {
-    "task": "Deliver 75 quality-checked video encodes per hour on AC power",
+    "task": "Sustain quality-checked video encoding on AC power",
     "mode": "Integrated",
     "protocol": "encode-hour-v1",
     "destination": "Bandung",
@@ -16,16 +16,21 @@
     "discount_bps": 1500,
     "max_age_days": 30,
     "stress_bps": 200,
-    "driver": "Serviceability"
+    "driver": "Serviceability",
+    "goal": "Output per cost",
+    "minimum_output_unit": "jobs/h",
+    "budget_currency": "IDR"
   },
   "premium": {
     "A": {
       "unit": "A-217",
-      "amount": 0
+      "amount": 0,
+      "currency": "IDR"
     },
     "B": {
       "unit": "B-602",
-      "amount": 200000
+      "amount": 200000,
+      "currency": "IDR"
     }
   },
   "offers": {
@@ -81,7 +86,7 @@
         "ram_gb": 32,
         "ssd_gb": 1024,
         "battery_pct": 100,
-        "wear": "Sealed new stock. Test matched to this unit at the bench.",
+        "wear": "New test unit. No visible wear. Full warranty included.",
         "repair": 0,
         "support_months": 60,
         "risk": "low",
@@ -94,7 +99,8 @@
         "functional": true,
         "safety": true,
         "seller_proof": true,
-        "transaction_protection": true
+        "transaction_protection": true,
+        "cost_currency": "IDR"
       },
       "preference": {
         "unit": "N-405",
@@ -171,7 +177,8 @@
         "functional": true,
         "safety": true,
         "seller_proof": true,
-        "transaction_protection": true
+        "transaction_protection": true,
+        "cost_currency": "IDR"
       },
       "preference": {
         "unit": "A-217",
@@ -248,7 +255,8 @@
         "functional": true,
         "safety": true,
         "seller_proof": true,
-        "transaction_protection": true
+        "transaction_protection": true,
+        "cost_currency": "IDR"
       },
       "preference": {
         "unit": "B-602",
