@@ -63,25 +63,28 @@ def _instruction_issue(text, active, proposal):
     return ""
 
 
+def minimum_issue(minimum, *, offer, text, quote, value, predicate, target):
+    """Apply the same admission rule to the demo and to a buyer's current minimum."""
+    if offer not in BASE or target not in BASE:
+        return "Unknown offer"
+    if type(value) is not int or not 1 <= value <= 999:
+        return "Use a positive whole GB amount"
+    if predicate not in ram.WORDS:
+        return "Unknown comparison direction"
+    if not isinstance(text, str) or not isinstance(quote, str):
+        return "Supply buyer words and a source quote"
+    active = dict(BASE[offer], value=minimum)
+    proposal = dict(active, value=value, predicate=predicate, applies_to=target, quote=quote)
+    return _instruction_issue(text, active, proposal)
+
+
 def exercise(*, offer, text, quote, value, predicate, target):
     """A typed proposal is not an instruction until its evidence and slot agree."""
     rules = deepcopy(BASE)
-    reason = ""
-    if offer not in rules or target not in rules:
-        reason = "Unknown offer"
-    elif type(value) is not int or not 1 <= value <= 999:
-        reason = "Use a positive whole GB amount"
-    elif predicate not in ram.WORDS:
-        reason = "Unknown comparison direction"
-    elif not isinstance(text, str) or not isinstance(quote, str):
-        reason = "Supply buyer words and a source quote"
-    else:
-        active = rules[offer]
-        proposal = dict(active, value=value, predicate=predicate,
-                        applies_to=target, quote=quote)
-        reason = _instruction_issue(text, active, proposal)
-        if not reason:
-            rules[offer] = proposal
+    reason = minimum_issue(BASE.get(offer, {}).get("value"), offer=offer, text=text, quote=quote,
+                           value=value, predicate=predicate, target=target)
+    if not reason:
+        rules[offer]["value"] = value
     return {
         "status": "HELD" if reason else "APPLIED",
         "reason": reason or (
